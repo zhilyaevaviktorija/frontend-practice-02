@@ -17,3 +17,19 @@ yarn-error.log*
 .vscode/
 !.vscode/extensions.json
 .idea/
+
+# Python / FastAPI / SQLite
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+Thumbs.db

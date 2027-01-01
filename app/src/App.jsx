@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { defaultMovies } from "./data.js";
+import { getMovies, addMovie, updateMovie, deleteMovie } from "./api.js";
 import MovieCard from "./components/MovieCard.jsx";
 import MovieForm from "./components/MovieForm.jsx";
 import MovieFilters from "./components/MovieFilters.jsx";
@@ -9,10 +9,11 @@ import "./App.css";
 const PRIORITY_ORDER = { high: 3, medium: 2, low: 1 };
 
 function App() {
-  const [movies, setMovies] = useState(() => {
-    const saved = localStorage.getItem("tracker-items");
-    return saved ? JSON.parse(saved) : defaultMovies;
-  });
+  const [movies, setMovies] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   const [editMovie, setEditMovie] = useState(null);
   const [tab, setTab] = useState("list");
@@ -26,34 +27,78 @@ function App() {
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("name-az");
 
+  // При открытии страницы всегда читаем список с сервера.
   useEffect(() => {
-    localStorage.setItem("tracker-items", JSON.stringify(movies));
-  }, [movies]);
+    const controller = new AbortController();
+    getMovies(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) {
+          setMovies(items);
+          setLoaded(true);
+        }
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) setError(err.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
 
-  const handleToggle = (id) => {
-    setMovies(movies.map((m) =>
-      m.id === id ? { ...m, done: !m.done } : m
-    ));
-  };
-
-  const handleDelete = (id) => {
-    if (window.confirm("Удалить этот фильм?")) {
-      setMovies(movies.filter((m) => m.id !== id));
-      if (editMovie && editMovie.id === id) setEditMovie(null);
+  const handleRefresh = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setMovies(await getMovies());
+      setLoaded(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleAdd = (newMovie) => {
-    const newId = movies.length > 0 ? Math.max(...movies.map((m) => m.id)) + 1 : 1;
-    setMovies([...movies, { ...newMovie, id: newId, done: false }]);
+  // При ошибке сохраняем прежний список и введённые в форму данные.
+  const saveChange = async (action) => {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleUpdate = (updatedMovie) => {
-    setMovies(movies.map((m) =>
-      m.id === updatedMovie.id ? updatedMovie : m
-    ));
-    setEditMovie(null);
+  const handleToggle = (id) => saveChange(async () => {
+    const movie = movies.find((m) => m.id === id);
+    const updated = await updateMovie(id, { done: !movie.done });
+    setMovies((items) => items.map((m) => m.id === id ? updated : m));
+  });
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Удалить этот фильм?")) return;
+    await saveChange(async () => {
+      await deleteMovie(id);
+      setMovies((items) => items.filter((m) => m.id !== id));
+      if (editMovie?.id === id) setEditMovie(null);
+    });
   };
+
+  const handleAdd = (newMovie) => saveChange(async () => {
+    const created = await addMovie(newMovie);
+    setMovies((items) => [...items, created]);
+  });
+
+  const handleUpdate = (id, changes) => saveChange(async () => {
+    const updated = await updateMovie(id, changes);
+    setMovies((items) => items.map((m) => m.id === id ? updated : m));
+    setEditMovie(null);
+  });
 
   const handleEdit = (movie) => {
     setEditMovie(movie);
@@ -119,9 +164,21 @@ function App() {
         </button>
       </nav>
 
-      {tab === "list" && (
+      <div className="server-status">
+        <button type="button" className="secondary" disabled={loading || busy} onClick={handleRefresh}>
+          Обновить список
+        </button>
+        {(loading || busy) && (
+          <span role="status">{loading ? "Загрузка данных…" : "Сохранение…"}</span>
+        )}
+      </div>
+      {error && <p className="server-error" role="alert">{error}</p>}
+
+      {loaded && tab === "list" && (
         <>
           <MovieForm
+            key={editMovie?.id ?? "new"}
+            disabled={loading || busy}
             onAdd={handleAdd}
             onUpdate={handleUpdate}
             editMovie={editMovie}
@@ -156,6 +213,7 @@ function App() {
                 <MovieCard
                   key={movie.id}
                   movie={movie}
+                  disabled={loading || busy}
                   onToggle={handleToggle}
                   onDelete={handleDelete}
                   onEdit={handleEdit}
@@ -166,7 +224,7 @@ function App() {
         </>
       )}
 
-      {tab === "stats" && <Stats movies={movies} />}
+      {loaded && tab === "stats" && <Stats movies={movies} />}
     </div>
   );
 }

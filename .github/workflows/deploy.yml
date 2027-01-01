@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   build:
+    # Не публикуем ветку practice-03 (ей нужен работающий backend).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

@@ -1,5 +1,4 @@
-const CATEGORIES = ["фэнтези", "приключения", "мелодрама", "криминал", "драма", "комедия", "фантастика"];
-const COUNTRIES = ["США", "СССР", "Россия", "Великобритания", "Италия", "Австралия", "Новая Зеландия", "Франция"];
+import { CATEGORIES, COUNTRIES } from "../data.js";
 
 function MovieFilters({
   search, setSearch,

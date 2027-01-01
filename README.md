@@ -1,26 +1,62 @@
 # Трекер фильмов
 
-Учебный проект по практике frontend-practice-02: *React + Vite + GitHub Actions*.
+Практическая работа № 3. Продолжение проекта второй практической работы с переносом хранения данных на сервер.
 
-## Запуск локально
-```bash
+## Технологии
+
+- React, Vite
+- FastAPI, Uvicorn, Pydantic
+- SQLite
+- Tailscale
+
+## Запуск backend
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
+```
+
+Документация API: http://127.0.0.1:8000/docs
+
+## Запуск frontend
+
+В отдельном терминале:
+
+```powershell
 cd app
-npm install
+npm ci
 npm run dev
 ```
 
-## Сборка
-```bash
-npm run build
+Приложение: http://127.0.0.1:5173/
+
+## API
+
+| Метод | Маршрут | Действие |
+|---|---|---|
+| GET | /api/items | Получение списка фильмов |
+| GET | /api/items/{id} | Получение фильма |
+| POST | /api/items | Добавление фильма |
+| PATCH | /api/items/{id} | Редактирование фильма |
+| DELETE | /api/items/{id} | Удаление фильма |
+
+База данных SQLite создается автоматически при первом запуске сервера.
+
+## Подключение через Tailscale
+
+```powershell
+tailscale serve --bg 5173
+tailscale serve status
 ```
 
-## Публикация
-Автоматическая через GitHub Actions при push в main.
-Сайт: https://zhilyaevaviktorija.github.io/frontend-practice-02/
+В файле `app/.env.local` необходимо указать доменное имя:
 
-## Функционал
-- Добавление, редактирование, удаление фильмов
-- Поиск, фильтры (категория, страна, год, статус), сортировка
-- Вкладки «Список» и «Статистика»
-- Сохранение в localStorage (ключ tracker-items)
-- Адаптивный интерфейс, клавиатурная навигация
+```dotenv
+TAILSCALE_HOST=имя-устройства.ts.net
+```
+
+После изменения файла необходимо перезапустить Vite.
+
+Оба устройства должны быть подключены к одной сети Tailscale.

@@ -1,51 +1,41 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { CATEGORIES, COUNTRIES } from "../data.js";
 
-const CATEGORIES = ["фэнтези", "приключения", "мелодрама", "криминал", "драма", "комедия", "фантастика"];
-const COUNTRIES = ["США", "СССР", "Россия", "Великобритания", "Италия", "Австралия", "Новая Зеландия", "Франция"];
 const PRIORITIES = [
   { value: "low", label: "Низкий" },
   { value: "medium", label: "Средний" },
   { value: "high", label: "Высокий" },
 ];
 
-function MovieForm({ onAdd, onUpdate, editMovie, onCancelEdit }) {
+function MovieForm({ onAdd, onUpdate, editMovie, onCancelEdit, disabled }) {
   const isEditing = Boolean(editMovie);
 
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState(CATEGORIES[0]);
-  const [country, setCountry] = useState(COUNTRIES[0]);
-  const [year, setYear] = useState("");
-  const [priority, setPriority] = useState("medium");
+  // App задаёт key по ID, поэтому при смене редактируемого фильма форма
+  // создаётся заново с его значениями, без сброса при обновлении списка.
+  const [title, setTitle] = useState(editMovie?.title ?? "");
+  const [category, setCategory] = useState(editMovie?.category ?? CATEGORIES[0]);
+  const [country, setCountry] = useState(editMovie?.country ?? COUNTRIES[0]);
+  const [year, setYear] = useState(editMovie ? String(editMovie.year) : "");
+  const [priority, setPriority] = useState(editMovie?.priority ?? "medium");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (editMovie) {
-      setTitle(editMovie.title);
-      setCategory(editMovie.category);
-      setCountry(editMovie.country);
-      setYear(String(editMovie.year));
-      setPriority(editMovie.priority);
-      setError("");
-    } else {
-      setTitle("");
-      setCategory(CATEGORIES[0]);
-      setCountry(COUNTRIES[0]);
-      setYear("");
-      setPriority("medium");
-      setError("");
-    }
-  }, [editMovie]);
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (disabled) return;
 
     if (title.trim() === "") {
       setError("Название не может быть пустым");
       return;
     }
 
+    if (title.trim().length > 200) {
+      setError("Название должно содержать не более 200 символов");
+      return;
+    }
+
     const yearNum = Number(year);
-    if (!year || isNaN(yearNum) || yearNum < 1900 || yearNum > 2100) {
+    if (!year || !Number.isInteger(yearNum) || yearNum < 1900 || yearNum > 2100) {
       setError("Укажите корректный год (1900–2100)");
       return;
     }
@@ -58,11 +48,13 @@ function MovieForm({ onAdd, onUpdate, editMovie, onCancelEdit }) {
       priority,
     };
 
-    if (isEditing) {
-      onUpdate({ ...editMovie, ...movieData });
-    } else {
-      onAdd(movieData);
-    }
+    // PATCH отправляет только изменённые поля, не перезаписывая done.
+    const success = isEditing
+      ? await onUpdate(editMovie.id, Object.fromEntries(
+          Object.entries(movieData).filter(([field, value]) => value !== editMovie[field])
+        ))
+      : await onAdd(movieData);
+    if (!success || isEditing) return;
 
     setTitle("");
     setCategory(CATEGORIES[0]);
@@ -89,12 +81,14 @@ function MovieForm({ onAdd, onUpdate, editMovie, onCancelEdit }) {
       <label>
         Название:
         <input
+          disabled={disabled}
           type="text"
           value={title}
           onChange={(e) => {
             setTitle(e.target.value);
             if (error) setError("");
           }}
+          maxLength={200}
           placeholder="Например: Матрица"
           aria-invalid={error ? "true" : "false"}
           aria-describedby={error ? "form-error" : undefined}
@@ -103,7 +97,7 @@ function MovieForm({ onAdd, onUpdate, editMovie, onCancelEdit }) {
 
       <label>
         Категория:
-        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+        <select disabled={disabled} value={category} onChange={(e) => setCategory(e.target.value)}>
           {CATEGORIES.map((cat) => (
             <option key={cat} value={cat}>{cat}</option>
           ))}
@@ -112,7 +106,7 @@ function MovieForm({ onAdd, onUpdate, editMovie, onCancelEdit }) {
 
       <label>
         Страна:
-        <select value={country} onChange={(e) => setCountry(e.target.value)}>
+        <select disabled={disabled} value={country} onChange={(e) => setCountry(e.target.value)}>
           {COUNTRIES.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
@@ -122,6 +116,7 @@ function MovieForm({ onAdd, onUpdate, editMovie, onCancelEdit }) {
       <label>
         Год выпуска:
         <input
+          disabled={disabled}
           type="number"
           value={year}
           onChange={(e) => {
@@ -136,7 +131,7 @@ function MovieForm({ onAdd, onUpdate, editMovie, onCancelEdit }) {
 
       <label>
         Приоритет:
-        <select value={priority} onChange={(e) => setPriority(e.target.value)}>
+        <select disabled={disabled} value={priority} onChange={(e) => setPriority(e.target.value)}>
           {PRIORITIES.map((p) => (
             <option key={p.value} value={p.value}>{p.label}</option>
           ))}
@@ -150,9 +145,9 @@ function MovieForm({ onAdd, onUpdate, editMovie, onCancelEdit }) {
       )}
 
       <div className="form-actions">
-        <button type="submit">{isEditing ? "Сохранить" : "Добавить"}</button>
+        <button type="submit" disabled={disabled}>{isEditing ? "Сохранить" : "Добавить"}</button>
         {isEditing && (
-          <button type="button" className="secondary" onClick={handleCancel}>
+          <button type="button" disabled={disabled} className="secondary" onClick={handleCancel}>
             Отмена
           </button>
         )}
